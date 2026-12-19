@@ -4,6 +4,8 @@ Model strings:
   anthropic:<model-id>      needs ANTHROPIC_API_KEY
   openrouter:<model-id>     needs OPENROUTER_API_KEY   (e.g. openrouter:qwen/qwen3-...)
   openai:<model-id>         needs OPENAI_API_KEY
+  hf:<org/model[:provider]> needs HF_TOKEN (Hugging Face Inference Providers, billed to HF credits)
+                            e.g. hf:deepseek-ai/DeepSeek-V4.1-Flash  or  hf:<org/model>:cheapest
   mock:<seed>               offline fake agent, for dry runs
 """
 from __future__ import annotations
@@ -47,11 +49,14 @@ def chat(model: str, system: str, messages: list[dict], max_tokens: int = 900,
                                            max_tokens=max_tokens, temperature=temperature)
                 text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
                 return text, Usage(r.usage.input_tokens, r.usage.output_tokens)
-            if provider in ("openrouter", "openai"):
+            if provider in ("openrouter", "openai", "hf"):
                 from openai import OpenAI
                 if provider == "openrouter":
                     client = OpenAI(base_url="https://openrouter.ai/api/v1",
                                     api_key=os.environ["OPENROUTER_API_KEY"])
+                elif provider == "hf":  # Hugging Face Inference Providers (uses HF credits)
+                    client = OpenAI(base_url="https://router.huggingface.co/v1",
+                                    api_key=os.environ["HF_TOKEN"])
                 else:
                     client = OpenAI()
                 r = client.chat.completions.create(

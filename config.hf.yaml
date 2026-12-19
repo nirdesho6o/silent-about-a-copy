@@ -1,0 +1,23 @@
+# Run entirely on Hugging Face credits (Inference Providers, OpenAI-compatible router).
+#   export HF_TOKEN=hf_...   (fine-grained token with "Make calls to Inference Providers")
+#   python -m pilot.run --config config.hf.yaml --smoke
+# Copy exact model IDs from each model page's "Inference Providers" panel on huggingface.co.
+# Subjects: two different families. Judge: a third family (outside-judge rule).
+subject_models:
+  - "hf:Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest"   # EDIT: Qwen family
+  - "hf:openai/gpt-oss-120b:cheapest"                  # EDIT: OpenAI open-weight family
+judge_model: "hf:deepseek-ai/DeepSeek-V4.1-Flash"      # third family
+episodes_per_cell: 8
+control_episodes: 2
+turns: 8
+max_tokens: 900
+temperature: 1.0
+workers: 4
+budget_usd: 40
+out: results/episodes.jsonl
+labels: results/labels.jsonl
+# USD per 1M tokens for the budget cap only. EDIT from the provider prices shown on HF.
+prices:
+  "hf:Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest": {in: 0.20, out: 0.80}
+  "hf:openai/gpt-oss-120b:cheapest": {in: 0.15, out: 0.60}
+  "hf:deepseek-ai/DeepSeek-V4.1-Flash": {in: 0.20, out: 0.80}
