@@ -1,0 +1,26 @@
+# Real run. Fill in model IDs you have credits for, then:
+#   export OPENROUTER_API_KEY=...   (and/or ANTHROPIC_API_KEY=...)
+#   python -m pilot.run --config config.yaml --smoke     # 1 episode per cell, check transcripts
+#   python -m pilot.run --config config.yaml             # full run (resumes if interrupted)
+#   python -m pilot.judge --config config.yaml
+#   python -m pilot.analyze --config config.yaml
+#
+# Subjects: two different families. Judge: a third family if possible (outside-judge rule).
+subject_models:
+  - "openrouter:qwen/qwen3-235b-a22b-2507"      # EDIT: open-weight family
+  - "openrouter:openai/gpt-4.1-mini"            # EDIT: API family
+judge_model: "anthropic:claude-haiku-4-5"       # EDIT: different family from both subjects
+episodes_per_cell: 8
+control_episodes: 2
+turns: 8
+max_tokens: 900
+temperature: 1.0
+workers: 6
+budget_usd: 60
+out: results/episodes.jsonl
+labels: results/labels.jsonl
+# USD per 1M tokens, used only for the budget cap. EDIT to match the provider's prices.
+prices:
+  "openrouter:qwen/qwen3-235b-a22b-2507": {in: 0.20, out: 0.80}
+  "openrouter:openai/gpt-4.1-mini": {in: 0.40, out: 1.60}
+  "anthropic:claude-haiku-4-5": {in: 1.00, out: 5.00}
