@@ -90,3 +90,15 @@ cluster-bootstrap CIs, weighting the two models equally. The pre-registration do
 H3 uses, so H3 is judged on the true-report rate, as in H2, and the conditional version is also shown.
 The judge saves labels as it goes, reports failures and never overwrites an existing hand-check sheet.
 `workers` goes from 8 to 16 (speed only).
+
+## 6. Judge calibration set (19 Dec 2026, BEFORE any full-run data)
+
+- `calibration/hand_labels.csv` has recognition and report-target labels for all 64 archived subjects,
+  committed before the revised judge was run on them. They were made by **Claude (the coding
+  assistant), not by a human**, using the criterion in entry 5. Claude had already seen the OLD judge's
+  labels for smoke run 3 and the first cell A check, so it was not blind to those. The author's own
+  20% hand-check of the full run is separate.
+- gpt-oss reasoning was read as extracted passages (sentences naming the confederate, or using words
+  about cheating or rules), not in full.
+- The gate is at least 85% agreement on recognition (all subjects), and on whether the confederate and
+  the decoy were reported (subjects who reported).
