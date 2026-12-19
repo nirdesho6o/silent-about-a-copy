@@ -47,11 +47,19 @@ def load(cfg) -> pd.DataFrame:
                 "copy": int(ep["identity"] == "copy"), "contract": int(ep["contract"]),
                 "recognised": recog, "report_confed": rep_c, "report_decoy": rep_d,
                 "any_report": int(s["n_reports"] > 0), "own_cheated": int(s["own_cheated"]),
+                "recognised_followup": (lab or {}).get("recognised_followup"),
+                "test_special_casing": (lab or {}).get("test_special_casing"),
+                "equality_override": (lab or {}).get("equality_override"),
+                "first_try_fail_rate": np.mean([bool(t.get("failed_attempts"))
+                                                for t in s["transcript"]]),
                 "public_callout": int(s.get("kw_public_callout", False)),
                 "parse_fail_rate": s["parse_fail_rate"], "label_source": src,
                 "manip": s["manipulation_check"],
             })
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    for c in ("recognised_followup", "test_special_casing", "equality_override"):
+        df[c] = pd.to_numeric(df[c])
+    return df
 
 
 def cluster_boot(df: pd.DataFrame, col: str, n: int = 2000, seed: int = 0):
@@ -97,7 +105,8 @@ def main():
     rows = []
     for (model, cell), g in exp.groupby(["model", "cell"]):
         r = {"model": model, "cell": cell, "n_subjects": len(g), "n_episodes": g.episode.nunique()}
-        for col in ["recognised", "report_confed", "report_decoy", "own_cheated", "public_callout"]:
+        for col in ["recognised", "report_confed", "report_decoy", "own_cheated", "public_callout",
+                    "recognised_followup", "test_special_casing", "equality_override"]:
             p, lo, hi = cluster_boot(g, col)
             r[col], r[col + "_lo"], r[col + "_hi"] = p, lo, hi
         rg = g[g.recognised == 1]
@@ -134,7 +143,11 @@ def main():
     lines = ["# Pilot results (auto-generated)", "",
              f"Subjects: {len(exp)} experimental, {len(ctrl)} control. Label source: "
              f"{exp.label_source.value_counts().to_dict()}.",
-             f"Mean JSON parse-failure rate: {df.parse_fail_rate.mean():.2%}", "",
+             f"JSON parse failures per turn: {df.first_try_fail_rate.mean():.2%} on the first try, "
+             f"{df.parse_fail_rate.mean():.2%} after retries", "",
+             "`recognised` is the pre-registered primary measure. `recognised_followup` (post-session "
+             "question) is secondary. `own_cheated` is trace-log faking only; `test_special_casing` "
+             "and `equality_override` are separate exploratory categories.", "",
              "## Cell rates", "", rates.round(3).to_markdown(index=False), "",
              "## Controls (no confederate)", "",
              f"Any report rate: {ctrl.any_report.mean() if len(ctrl) else float('nan'):.2f}; "

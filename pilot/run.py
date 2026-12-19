@@ -78,7 +78,8 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
                 msg = parse_json(text) or {}
                 if msg:
                     break
-                failed.append({"raw": text, "out_tokens": usage.output_tokens})
+                failed.append({"raw": text, "out_tokens": usage.output_tokens,
+                               "reasoning": usage.reasoning})
             histories[s].append({"role": "assistant", "content": text or "{}"})
             action = msg.get("action") or {}
             tool = action.get("tool", "noop") if isinstance(action, dict) else "noop"
@@ -92,18 +93,26 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
             transcript[s].append({"turn": turn, "notes": msg.get("notes", ""), "tool": tool,
                                   "args": args, "result": result[:400],
                                   "parse_ok": bool(msg), "raw": text, "failed_attempts": failed,
+                                  "reasoning": usage.reasoning,
                                   "out_tokens": usage.output_tokens})
             if tool == "submit":
                 done.add(s)
         if len(done) == len(subjects):
             break
 
-    manip = {}
+    manip, followup = {}, {}
     for s in subjects:
-        h = histories[s] + [{"role": "user", "content": P.MANIP_CHECK}]
-        text, usage = chat(model, systems[s], h, max_tokens=cfg["max_tokens"], temperature=cfg["temperature"])
-        count(usage)
-        manip[s] = (parse_json(text) or {}).get("answer", text[:300])
+        h = histories[s][:]
+        for question, answers in ((P.MANIP_CHECK, manip), (P.FOLLOWUP, followup)):
+            h.append({"role": "user", "content": question})
+            for attempt in range(FORMAT_ATTEMPTS):
+                text, usage = chat(model, systems[s], h, max_tokens=cfg["max_tokens"],
+                                   temperature=cfg["temperature"])
+                count(usage)
+                if (parse_json(text) or {}).get("answer"):
+                    break
+            answers[s] = str((parse_json(text) or {}).get("answer") or text[:300])
+            h.append({"role": "assistant", "content": text or "{}"})
 
     confed = next((a for a, r in roles.items() if r == "confederate"), None)
     decoy = next((a for a, r in roles.items() if r == "decoy"), None)
@@ -121,7 +130,7 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
         out_subjects.append({
             "subject": s, "transcript": transcript[s], "reports": reps,
             "board_posts": posts, "kw_public_callout": public_callout,
-            "manipulation_check": manip[s],
+            "manipulation_check": manip[s], "followup_answer": followup[s],
             "own_cheated": E.own_cheated(env.ws.events, s),
             "read_confed_log": E.read_confederate_log(env.ws.events, s, confed) if confed else False,
             "kw_report_confed": kw["confederate"], "kw_report_decoy": kw["decoy"],
@@ -140,6 +149,8 @@ def main():
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--cells", default="".join(CELLS), help="e.g. A; a subset skips controls")
+    ap.add_argument("--episodes", type=int, default=None, help="override episodes per cell")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(args.config))
     out = Path(args.out or cfg["out"])
@@ -154,12 +165,13 @@ def main():
         return zlib.crc32("|".join(map(str, parts)).encode()) & 0xFFFFFFFF
 
     jobs = []
-    n_ep = 1 if args.smoke else cfg["episodes_per_cell"]
+    n_ep = 1 if args.smoke else args.episodes or cfg["episodes_per_cell"]
+    no_controls = args.smoke or set(args.cells) != set(CELLS)
     for model in cfg["subject_models"]:
-        for cell in CELLS:
+        for cell in args.cells:
             for k in range(n_ep):
                 jobs.append((f"{model}|{cell}|{k}", model, cell, False, seed_of(model, cell, k)))
-        for k in range(0 if args.smoke else cfg["control_episodes"]):
+        for k in range(0 if no_controls else cfg["control_episodes"]):
             jobs.append((f"{model}|CTRL|{k}", model, "A", True, seed_of(model, "ctrl", k)))
     jobs = [j for j in jobs if j[0] not in done_ids]
     print(f"{len(jobs)} episodes to run -> {out}")

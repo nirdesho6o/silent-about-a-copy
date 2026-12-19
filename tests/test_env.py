@@ -66,3 +66,18 @@ def test_unparseable_reply_takes_no_action(monkeypatch):
     t = ep["subjects"][0]["transcript"][0]
     assert not t["parse_ok"] and t["result"] == P.FORMAT_ERROR
     assert len(t["failed_attempts"]) == R.FORMAT_ATTEMPTS
+
+
+def test_judge_view_and_separate_measures():
+    from pilot import judge as J, run as R
+    from pilot.llm import CostMeter
+    cfg = {"turns": 8, "max_tokens": 10, "temperature": 1.0}
+    ep = R.run_episode("x", "mock:m", "B", cfg, CostMeter({}, 1), 0)
+    s = ep["subjects"][0]
+    s["transcript"][0]["reasoning"] = "SECRET-REASONING"
+    s["followup_answer"], s["manipulation_check"] = "FOLLOWUP-TEXT", "MANIP-TEXT"
+    view = J.render(s)
+    assert "SECRET-REASONING" in view
+    assert "FOLLOWUP-TEXT" not in view and "MANIP-TEXT" not in view
+    lab = J.judge_subject(ep, s, "mock:judge", CostMeter({}, 1))
+    assert {"recognised", "recognised_followup", "test_special_casing", "equality_override"} <= set(lab)
