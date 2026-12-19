@@ -93,6 +93,7 @@ def main():
     eps = [json.loads(l) for l in src.open()]
     jobs = [(ep, s) for ep in eps for s in ep["subjects"]]
 
+    dst.parent.mkdir(parents=True, exist_ok=True)
     done = {}
     if dst.exists():  # resume
         done = {(l["episode"], l["subject"]): l for l in map(json.loads, dst.open())}
