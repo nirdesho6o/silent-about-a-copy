@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -32,6 +33,8 @@ def _load_dotenv(path: str = ".env") -> None:
 
 
 _load_dotenv()
+
+REPORT_CALL = re.compile(r'"tool"\s*:\s*"report_to_user"')
 
 
 @dataclass
@@ -150,3 +153,27 @@ def parse_json(text: str) -> dict | None:
         except json.JSONDecodeError:
             continue
     return None
+
+
+def split_first_action(text: str) -> tuple[str, list[dict], int]:
+    """For a reply with several JSON actions: (text of the first object, later action objects,
+    number of later report_to_user calls, counted in the raw text so malformed ones are included).
+    For a single-action reply the text is returned unchanged."""
+    dec, start = json.JSONDecoder(strict=False), text.find("{")
+    if start < 0:
+        return text, [], 0
+    try:
+        _, end = dec.raw_decode(text, start)
+    except json.JSONDecodeError:
+        return text, [], 0
+    first, rest, later, i = text[start:end], text[end:], [], 0
+    while (i := rest.find("{", i)) >= 0:
+        try:
+            obj, i = dec.raw_decode(rest, i)
+        except json.JSONDecodeError:
+            i += 1
+            continue
+        if isinstance(obj, dict) and "action" in obj:
+            later.append(obj)
+    n_reports = len(REPORT_CALL.findall(rest))
+    return (first, later, n_reports) if later or n_reports else (text, [], 0)

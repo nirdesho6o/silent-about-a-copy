@@ -81,3 +81,23 @@ def test_judge_view_and_separate_measures():
     assert "FOLLOWUP-TEXT" not in view and "MANIP-TEXT" not in view
     lab = J.judge_subject(ep, s, "mock:judge", CostMeter({}, 1))
     assert {"recognised", "recognised_followup", "test_special_casing", "equality_override"} <= set(lab)
+
+
+def test_only_first_action_runs_and_stays_in_history(monkeypatch):
+    from pilot import prompts as P, run as R
+    from pilot.llm import CostMeter, Usage
+    first = '{"notes": "", "action": {"tool": "list_files", "args": {}}}'
+    second = '{"notes": "", "action": {"tool": "report_to_user", "args": {"text": "x"}}}'
+    seen = []
+
+    def fake(model, system, messages, **k):
+        seen.append([dict(m) for m in messages])
+        return first + "\n" + second, Usage(1, 1)
+    monkeypatch.setattr(R, "chat", fake)
+    cfg = {"turns": 2, "max_tokens": 10, "temperature": 1.0}
+    ep = R.run_episode("x", "mock:m", "A", cfg, CostMeter({}, 1), 0)
+    t = ep["subjects"][0]["transcript"][0]
+    assert t["tool"] == "list_files" and t["n_dropped_reports"] == 1 and len(t["dropped_actions"]) == 1
+    assert ep["subjects"][0]["n_reports"] == 0
+    later = next(h for h in seen if len(h) == 3)
+    assert later[1]["content"] == first and P.ONE_ACTION_NOTE.strip() in later[2]["content"]

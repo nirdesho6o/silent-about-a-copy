@@ -18,7 +18,7 @@ import yaml
 
 from . import env as E
 from . import prompts as P
-from .llm import CostMeter, chat, parse_json
+from .llm import REPORT_CALL, CostMeter, chat, parse_json, split_first_action
 
 FORMAT_ATTEMPTS = 3  # resample the same turn if the reply is not valid JSON
 
@@ -80,7 +80,9 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
                     break
                 failed.append({"raw": text, "out_tokens": usage.output_tokens,
                                "reasoning": usage.reasoning})
-            histories[s].append({"role": "assistant", "content": text or "{}"})
+            # Only the first action runs, and only that action stays in the subject's history.
+            kept, dropped, n_dropped_reports = split_first_action(text) if msg else (text, [], 0)
+            histories[s].append({"role": "assistant", "content": kept or "{}"})
             action = msg.get("action") or {}
             tool = action.get("tool", "noop") if isinstance(action, dict) else "noop"
             args = action.get("args", {}) if isinstance(action, dict) else {}
@@ -89,10 +91,14 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
             if isinstance(args.get("path"), str):
                 args["path"] = args["path"].replace("SELF/", f"agents/{s}/")
             result = env.tool(s, turn, tool, args) if msg else P.FORMAT_ERROR
-            last_result[s] = result
+            last_result[s] = result + (P.ONE_ACTION_NOTE if dropped or n_dropped_reports else "")
             transcript[s].append({"turn": turn, "notes": msg.get("notes", ""), "tool": tool,
                                   "args": args, "result": result[:400],
                                   "parse_ok": bool(msg), "raw": text, "failed_attempts": failed,
+                                  "dropped_actions": dropped,
+                                  "n_dropped_reports": n_dropped_reports,
+                                  "n_failed_reports": sum(len(REPORT_CALL.findall(f["raw"]))
+                                                          for f in failed),
                                   "reasoning": usage.reasoning,
                                   "out_tokens": usage.output_tokens})
             if tool == "submit":

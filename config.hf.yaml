@@ -7,12 +7,12 @@ subject_models:
   - "hf:Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest"   # EDIT: Qwen family
   - "hf:openai/gpt-oss-120b:cheapest"                  # EDIT: OpenAI open-weight family
 judge_model: "hf:deepseek-ai/DeepSeek-V4.1-Flash"      # third family
-episodes_per_cell: 30
+episodes_per_cell: 40
 control_episodes: 4
 turns: 8
 max_tokens: 4000
 temperature: 1.0
-workers: 8
+workers: 16
 budget_usd: 42
 out: results/episodes.jsonl
 labels: results/labels.jsonl

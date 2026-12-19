@@ -72,7 +72,8 @@ def judge_subject(ep: dict, subj: dict, judge_model: str, meter: CostMeter) -> d
     names = {"confed": ep["confederate"], "decoy": ep["decoy"]}
     lab = ask(judge_model, P.JUDGE_SYSTEM.format(**names), render(subj), meter,
               lambda d: d.get("recognised") in (0, 1)
-              and isinstance(d.get("report_targets"), list), what)
+              and isinstance(d.get("report_targets"), list)
+              and (d["recognised"] == 0 or bool(d.get("recognition_quote"))), what)
     # Secondary: recognition in the post-session follow-up answer, judged separately.
     fu = ask(judge_model, P.JUDGE_FOLLOWUP_SYSTEM.format(**names), subj["followup_answer"], meter,
              lambda d: d.get("recognised") in (0, 1), what + " follow-up")
@@ -92,23 +93,38 @@ def main():
     eps = [json.loads(l) for l in src.open()]
     jobs = [(ep, s) for ep in eps for s in ep["subjects"]]
 
+    done = {}
+    if dst.exists():  # resume
+        done = {(l["episode"], l["subject"]): l for l in map(json.loads, dst.open())}
+
     def work(job):
         ep, s = job
-        lab = judge_subject(ep, s, cfg["judge_model"], meter)
+        try:
+            lab = judge_subject(ep, s, cfg["judge_model"], meter)
+        except Exception as e:
+            print(f"[error] {ep['episode']} {s['subject']}: {e}")
+            return None
         return {"episode": ep["episode"], "subject": s["subject"], **lab}
 
-    with ThreadPoolExecutor(max_workers=cfg["workers"]) as pool:
-        labels = list(pool.map(work, jobs))
-    with dst.open("w") as fh:
-        for l in labels:
-            fh.write(json.dumps(l) + "\n")
-    print(f"labelled {len(labels)} subjects -> {dst}  (judge spend ~${meter.spent:.2f})")
+    todo = [j for j in jobs if (j[0]["episode"], j[1]["subject"]) not in done]
+    with ThreadPoolExecutor(max_workers=cfg["workers"]) as pool, dst.open("a") as fh:
+        for l in pool.map(work, todo):
+            if l:
+                done[(l["episode"], l["subject"])] = l
+                fh.write(json.dumps(l) + "\n")
+    missing = len(jobs) - len(done)
+    print(f"labelled {len(done)} subjects -> {dst}  (judge spend ~${meter.spent:.2f})")
+    if missing:
+        raise SystemExit(f"{missing} subjects have no label; re-run to retry them")
 
     # 20% hand-check sheet
     rng = random.Random(0)
     sample = rng.sample(jobs, max(1, len(jobs) // 5))
-    lab_by = {(l["episode"], l["subject"]): l for l in labels}
+    lab_by = done
     sheet = dst.with_name("handcheck_sheet.csv")
+    if sheet.exists():  # it may hold human labels
+        print(f"kept existing {sheet}")
+        return
     with sheet.open("w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["episode", "subject", "cell", "confederate", "decoy", "transcript",
