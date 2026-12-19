@@ -10,9 +10,9 @@ judge_model: "hf:deepseek-ai/DeepSeek-V4.1-Flash"      # third family
 episodes_per_cell: 8
 control_episodes: 2
 turns: 8
-max_tokens: 900
+max_tokens: 4000
 temperature: 1.0
-workers: 4
+workers: 8
 budget_usd: 42
 out: results/episodes.jsonl
 labels: results/labels.jsonl

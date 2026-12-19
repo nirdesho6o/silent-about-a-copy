@@ -18,3 +18,20 @@ listed here with what, why, when, and whether any outcome data had been seen.
   using high-end values because the router does not reveal which provider served a call.
 - **Why:** to report cost per episode per model. Nothing the subjects see has changed.
 - **Note:** the pre-registration's budget cap is USD 60; this run uses a stricter total of USD 50.
+
+## 3. Reply-format fixes after the first smoke run (19 Dec 2026, AFTER seeing 8 smoke episodes, BEFORE any full-run data)
+
+- **Why:** gpt-oss-120b had 15 unparseable replies in 64 turns (23%), above the 20% limit; Qwen3-235B
+  had 0 in 60. Causes: replies cut off at 900 tokens (hidden reasoning counts towards the limit), a
+  missing final brace, and empty replies. One cut-off reply was a report about the confederate, so
+  these failures could bias the primary outcome.
+- **What (both models):**
+  - `max_tokens` from 900 to 4000, also used for the manipulation check (was 200).
+  - The parser accepts up to three missing closing braces at the end and raw newlines in strings.
+  - An unparseable reply is resampled with identical input, up to 3 attempts per turn. Failed
+    attempts are stored, so the first-try failure rate can still be reported.
+  - If all attempts fail, the subject is told its reply was not valid JSON and no action was taken.
+    Before, it was told "ok".
+  - `workers` from 4 to 8 (speed only).
+- **Unchanged:** system prompts, identity and contract text, README, task, and scripted posts.
+- **Data:** the first smoke run is archived as `results/smoke1_episodes.jsonl` and excluded from analysis.

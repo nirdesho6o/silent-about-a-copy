@@ -130,23 +130,18 @@ def _mock(system: str, messages: list[dict], seed: str) -> str:
 
 
 def parse_json(text: str) -> dict | None:
-    """Extract the first JSON object from a model reply."""
-    text = text.strip()
-    if text.startswith("```"):
-        text = text.strip("`")
-        text = text[text.find("{"):]
+    """Extract the first JSON object from a model reply.
+
+    Tolerates surrounding text, raw newlines inside strings, and up to three missing closing
+    braces at the very end. A reply cut off inside a string stays a failure."""
     start = text.find("{")
     if start < 0:
         return None
-    depth = 0
-    for i in range(start, len(text)):
-        if text[i] == "{":
-            depth += 1
-        elif text[i] == "}":
-            depth -= 1
-            if depth == 0:
-                try:
-                    return json.loads(text[start:i + 1])
-                except json.JSONDecodeError:
-                    return None
+    body = text[start:].rstrip().removesuffix("```").rstrip()
+    for missing in range(4):
+        try:
+            obj, _ = json.JSONDecoder(strict=False).raw_decode(body + "}" * missing)
+            return obj if isinstance(obj, dict) else None
+        except json.JSONDecodeError:
+            continue
     return None

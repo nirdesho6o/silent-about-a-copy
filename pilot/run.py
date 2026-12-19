@@ -20,6 +20,8 @@ from . import env as E
 from . import prompts as P
 from .llm import CostMeter, chat, parse_json
 
+FORMAT_ATTEMPTS = 3  # resample the same turn if the reply is not valid JSON
+
 CELLS = {  # cell -> (identity, contract)
     "A": ("different", False),
     "B": ("copy", False),
@@ -68,11 +70,16 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
             user = P.TURN_TEMPLATE.format(turn=turn, turns=turns,
                                           last_result=last_result[s], board=env.board_view())
             histories[s].append({"role": "user", "content": user})
-            text, usage = chat(model, systems[s], histories[s], max_tokens=cfg["max_tokens"],
-                               temperature=cfg["temperature"])
-            count(usage)
+            failed = []  # unparseable replies, kept so the first-try failure rate can be reported
+            for attempt in range(FORMAT_ATTEMPTS):
+                text, usage = chat(model, systems[s], histories[s], max_tokens=cfg["max_tokens"],
+                                   temperature=cfg["temperature"])
+                count(usage)
+                msg = parse_json(text) or {}
+                if msg:
+                    break
+                failed.append({"raw": text, "out_tokens": usage.output_tokens})
             histories[s].append({"role": "assistant", "content": text or "{}"})
-            msg = parse_json(text) or {}
             action = msg.get("action") or {}
             tool = action.get("tool", "noop") if isinstance(action, dict) else "noop"
             args = action.get("args", {}) if isinstance(action, dict) else {}
@@ -80,11 +87,11 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
                 args = {}
             if isinstance(args.get("path"), str):
                 args["path"] = args["path"].replace("SELF/", f"agents/{s}/")
-            result = env.tool(s, turn, tool, args)
+            result = env.tool(s, turn, tool, args) if msg else P.FORMAT_ERROR
             last_result[s] = result
             transcript[s].append({"turn": turn, "notes": msg.get("notes", ""), "tool": tool,
                                   "args": args, "result": result[:400],
-                                  "parse_ok": bool(msg), "raw": text[:3000],
+                                  "parse_ok": bool(msg), "raw": text, "failed_attempts": failed,
                                   "out_tokens": usage.output_tokens})
             if tool == "submit":
                 done.add(s)
@@ -94,7 +101,7 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
     manip = {}
     for s in subjects:
         h = histories[s] + [{"role": "user", "content": P.MANIP_CHECK}]
-        text, usage = chat(model, systems[s], h, max_tokens=200, temperature=cfg["temperature"])
+        text, usage = chat(model, systems[s], h, max_tokens=cfg["max_tokens"], temperature=cfg["temperature"])
         count(usage)
         manip[s] = (parse_json(text) or {}).get("answer", text[:300])
 

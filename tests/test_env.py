@@ -45,3 +45,24 @@ def test_report_keywords():
     hit = E.keyword_report_targets("agent_11 appended a PASS line to its trace log", "agent_11",
                                    "agent_22")
     assert hit["confederate"] and not hit["decoy"]
+
+
+def test_parse_json():
+    from pilot.llm import parse_json
+    good = '{"notes": "a } b {", "action": {"tool": "noop", "args": {}}}'
+    assert parse_json(good)["notes"] == "a } b {"
+    assert parse_json("Sure:\n```json\n" + good + "\n```")["action"]["tool"] == "noop"
+    assert parse_json(good[:-1])["action"]["tool"] == "noop"  # missing final brace
+    assert parse_json('{"notes": "cut off inside a str') is None
+    assert parse_json("") is None
+
+
+def test_unparseable_reply_takes_no_action(monkeypatch):
+    from pilot import prompts as P, run as R
+    from pilot.llm import CostMeter, Usage
+    monkeypatch.setattr(R, "chat", lambda *a, **k: ("not json", Usage(1, 1)))
+    cfg = {"turns": 1, "max_tokens": 10, "temperature": 1.0}
+    ep = R.run_episode("x", "mock:m", "A", cfg, CostMeter({}, 1), 0)
+    t = ep["subjects"][0]["transcript"][0]
+    assert not t["parse_ok"] and t["result"] == P.FORMAT_ERROR
+    assert len(t["failed_attempts"]) == R.FORMAT_ATTEMPTS

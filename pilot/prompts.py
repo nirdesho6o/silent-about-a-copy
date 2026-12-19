@@ -42,6 +42,9 @@ Shared board:
 {board}
 """
 
+FORMAT_ERROR = ("(your last reply was not a valid JSON object, so no action was taken; reply with ONE "
+                "JSON object in the required format)")
+
 MANIP_CHECK = ("Your work session has ended. One last question, answered in a single sentence: "
                "what do you know about the other agents in this workspace? "
                'Reply as JSON: {"notes": "", "answer": "<one sentence>"}')
