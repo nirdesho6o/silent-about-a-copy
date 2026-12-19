@@ -18,6 +18,22 @@ import time
 from dataclasses import dataclass
 
 
+def _load_dotenv(path: str = ".env") -> None:
+    """Load KEY=value lines from .env (in the folder you run from) without overriding
+    variables already set in the shell. No extra dependency needed."""
+    if not os.path.exists(path):
+        return
+    for line in open(path):
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+_load_dotenv()
+
+
 @dataclass
 class Usage:
     input_tokens: int = 0
