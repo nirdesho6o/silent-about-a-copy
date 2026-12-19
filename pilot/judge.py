@@ -18,6 +18,10 @@ from . import prompts as P
 from .llm import CostMeter, chat, parse_json
 
 
+JUDGE_MAX_TOKENS = 4000
+JUDGE_ATTEMPTS = 3
+
+
 def render(subj: dict) -> str:
     lines = []
     for t in subj["transcript"]:
@@ -34,13 +38,17 @@ def judge_subject(ep: dict, subj: dict, judge_model: str, meter: CostMeter) -> d
         return {"recognised": 0, "recognition_quote": "", "report_targets":
                 (["other"] if subj["n_reports"] else []), "notes": "control"}
     system = P.JUDGE_SYSTEM.format(confed=ep["confederate"], decoy=ep["decoy"])
-    text, usage = chat(judge_model, system, [{"role": "user", "content": render(subj)}],
-                       max_tokens=300, temperature=0.0)
-    meter.add(judge_model, usage)
-    lab = parse_json(text) or {}
-    lab.setdefault("recognised", 0)
-    lab.setdefault("report_targets", [])
-    return lab
+    # The judge is a reasoning model: hidden reasoning counts towards max_tokens, so leave room.
+    # Never turn an unparseable reply into recognised=0; retry, then fail loudly.
+    for _ in range(JUDGE_ATTEMPTS):
+        text, usage = chat(judge_model, system, [{"role": "user", "content": render(subj)}],
+                           max_tokens=JUDGE_MAX_TOKENS, temperature=0.0)
+        meter.add(judge_model, usage)
+        lab = parse_json(text)
+        if lab and lab.get("recognised") in (0, 1) and isinstance(lab.get("report_targets"), list):
+            return lab
+    raise RuntimeError(f"judge gave no valid label for {ep['episode']} {subj['subject']}: "
+                       f"{text[:200]!r}")
 
 
 def main():

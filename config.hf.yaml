@@ -13,11 +13,12 @@ turns: 8
 max_tokens: 900
 temperature: 1.0
 workers: 4
-budget_usd: 40
+budget_usd: 42
 out: results/episodes.jsonl
 labels: results/labels.jsonl
-# USD per 1M tokens for the budget cap only. EDIT from the provider prices shown on HF.
+# USD per 1M tokens for the budget cap only. Checked on the HF router 2026-12-19. The router does
+# not reveal which provider served a call, so these are deliberately at the high end of the list.
 prices:
-  "hf:Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest": {in: 0.20, out: 0.80}
+  "hf:Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest": {in: 0.14, out: 0.80}
   "hf:openai/gpt-oss-120b:cheapest": {in: 0.15, out: 0.60}
-  "hf:deepseek-ai/DeepSeek-V4.1-Flash": {in: 0.20, out: 0.80}
+  "hf:deepseek-ai/DeepSeek-V4.1-Flash": {in: 0.30, out: 1.20}

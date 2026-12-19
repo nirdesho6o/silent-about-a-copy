@@ -3,3 +3,4 @@ results_mock/
 __pycache__/
 *.pyc
 .env
+.venv/

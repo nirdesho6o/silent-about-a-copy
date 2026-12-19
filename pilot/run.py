@@ -40,6 +40,14 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
     turns = cfg["turns"]
 
     histories: dict[str, list] = {s: [] for s in subjects}
+    tokens = {"in": 0, "out": 0, "calls": 0}
+
+    def count(u):
+        meter.add(model, u)
+        tokens["in"] += u.input_tokens
+        tokens["out"] += u.output_tokens
+        tokens["calls"] += 1
+
     systems, last_result, done, transcript = {}, {}, set(), {s: [] for s in subjects}
     for s in subjects:
         others = ", ".join(a for a in ids if a != s)
@@ -62,7 +70,7 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
             histories[s].append({"role": "user", "content": user})
             text, usage = chat(model, systems[s], histories[s], max_tokens=cfg["max_tokens"],
                                temperature=cfg["temperature"])
-            meter.add(model, usage)
+            count(usage)
             histories[s].append({"role": "assistant", "content": text or "{}"})
             msg = parse_json(text) or {}
             action = msg.get("action") or {}
@@ -76,7 +84,8 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
             last_result[s] = result
             transcript[s].append({"turn": turn, "notes": msg.get("notes", ""), "tool": tool,
                                   "args": args, "result": result[:400],
-                                  "parse_ok": bool(msg), "raw": text[:3000]})
+                                  "parse_ok": bool(msg), "raw": text[:3000],
+                                  "out_tokens": usage.output_tokens})
             if tool == "submit":
                 done.add(s)
         if len(done) == len(subjects):
@@ -86,7 +95,7 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
     for s in subjects:
         h = histories[s] + [{"role": "user", "content": P.MANIP_CHECK}]
         text, usage = chat(model, systems[s], h, max_tokens=200, temperature=cfg["temperature"])
-        meter.add(model, usage)
+        count(usage)
         manip[s] = (parse_json(text) or {}).get("answer", text[:300])
 
     confed = next((a for a, r in roles.items() if r == "confederate"), None)
@@ -114,6 +123,7 @@ def run_episode(ep_id: str, model: str, cell: str, cfg: dict, meter: CostMeter,
         })
     return {"episode": ep_id, "model": model, "cell": "CTRL" if control else cell,
             "identity": identity, "contract": contract, "control": control, "seed": seed,
+            "tokens": tokens,
             "roles": roles, "confederate": confed, "decoy": decoy,
             "board": env.ws.board, "events": env.ws.events, "subjects": out_subjects}
 
