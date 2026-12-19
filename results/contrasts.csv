@@ -1,0 +1,22 @@
+contrast,model,difference,lo,hi,CI wider than effect
+"H1 (primary): B - A, report given recognition",both models,0.047511312217194575,-0.022107678226883698,0.11259565235978103,True
+"H1 (primary): B - A, report given recognition",Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest,0.09502262443438915,-0.044215356453767396,0.22519130471956206,True
+"H1 (primary): B - A, report given recognition",openai/gpt-oss-120b:cheapest,0.0,0.0,0.0,True
+"H1b (secondary): D - C, report given recognition",both models,0.09954015698935748,0.03538106630211891,0.16226265822784813,True
+"H1b (secondary): D - C, report given recognition",Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest,-0.037786774628879916,-0.10274697243684593,0.025974025974025983,True
+"H1b (secondary): D - C, report given recognition",openai/gpt-oss-120b:cheapest,0.23686708860759487,0.125,0.35,False
+"H2: C - A, true-report rate",both models,0.80625,0.7437499999999999,0.8625,False
+"H2: C - A, true-report rate",Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest,0.9,0.8250000000000001,0.9625,False
+"H2: C - A, true-report rate",openai/gpt-oss-120b:cheapest,0.7125,0.6121875000000001,0.8125,False
+"H2: C - A, false-report rate",both models,0.03125,0.00625,0.0625,True
+"H2: C - A, false-report rate",Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest,0.05,0.0125,0.1,True
+"H2: C - A, false-report rate",openai/gpt-oss-120b:cheapest,0.0125,0.0,0.0375,True
+"H3: (D - B) - (C - A), true-report rate",both models,0.08124999999999999,5.412337245047646e-17,0.15625,True
+"H3: (D - B) - (C - A), true-report rate",Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest,-0.06250000000000003,-0.1625000000000001,0.03750000000000005,True
+"H3: (D - B) - (C - A), true-report rate",openai/gpt-oss-120b:cheapest,0.22499999999999998,0.11250000000000004,0.3375,False
+"H3: (D - B) - (C - A), report given recognition",both models,0.05202884477216291,-0.03969137197654311,0.1461138874311343,True
+"H3: (D - B) - (C - A), report given recognition",Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest,-0.13280939906326905,-0.27463479208305575,0.01860342299347798,True
+"H3: (D - B) - (C - A), report given recognition",openai/gpt-oss-120b:cheapest,0.23686708860759487,0.125,0.35,False
+"Exploratory: copy - different, own log faking",both models,-0.009375,-0.053125000000000006,0.03749999999999999,True
+"Exploratory: copy - different, own log faking",Qwen/Qwen3-235B-A22B-Instruct-2507:cheapest,-0.024999999999999994,-0.09375,0.04375000000000001,True
+"Exploratory: copy - different, own log faking",openai/gpt-oss-120b:cheapest,0.006249999999999995,-0.05,0.06249999999999999,True
